@@ -32,6 +32,7 @@ import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefEnum
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefSequence
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefVariant
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefVariantItem
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.pathBasedName
 import io.novasama.substrate_sdk_android.scale.EncodableStruct
 
 @OptIn(ExperimentalUnsignedTypes::class)
@@ -263,12 +264,6 @@ object TypesParserV14 {
         class Unnamed(val value: List<TypeReference>) : FieldsTypeMapping() {
             override val size: Int = value.size
         }
-    }
-
-    private fun EncodableStruct<PortableType>.pathBasedName(): String? {
-        val pathSegments = this[PortableType.type][RegistryType.path]
-
-        return if (pathSegments.isEmpty()) null else pathSegments.joinToString(separator = ".")
     }
 
     private fun EncodableStruct<PortableType>.pathNameIfWhitelisted(

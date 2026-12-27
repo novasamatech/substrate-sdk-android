@@ -208,7 +208,8 @@ private fun knownReplacements(): PathMatchTypeMapping {
     val eventAlias = AliasTo("GenericEvent")
 
     return PathMatchTypeMapping(
-        // We can use broad wild-card since there should only be one `RuntimeCall` type in runtime
+        // We can use broad wild-card since only the runtime-wide call enum has such a path
+        // It may be described several times, e.g. directly and via `CachedCall<RuntimeCall>`
         "*.RuntimeCall" to callAlias,
         // We cannot use `*.Call` wild-card since per-pallet call enums
         // have paths like `pallet_identity.pallet.Call`

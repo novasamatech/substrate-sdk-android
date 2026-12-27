@@ -29,6 +29,15 @@ val EncodableStruct<PortableType>.id
 val EncodableStruct<PortableType>.type
     get() = get(PortableType.type)
 
+/**
+ * Full path of the type, null if the type has no path. Different types may have the same path
+ */
+internal fun EncodableStruct<PortableType>.pathBasedName(): String? {
+    val pathSegments = type.path
+
+    return if (pathSegments.isEmpty()) null else pathSegments.joinToString(separator = ".")
+}
+
 object RegistryType : Schema<RegistryType>() {
     val path by vector(io.novasama.substrate_sdk_android.scale.dataType.string)
     val params by vector(TypeParameter)

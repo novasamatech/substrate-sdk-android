@@ -8,6 +8,7 @@ import io.novasama.substrate_sdk_android.runtime.definitions.types.Type
 import io.novasama.substrate_sdk_android.runtime.definitions.types.composite.aliasedAs
 import io.novasama.substrate_sdk_android.runtime.definitions.v14.typeMapping.PathMatchTypeMapping.Matcher
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.PortableType
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.pathBasedName
 import io.novasama.substrate_sdk_android.scale.EncodableStruct
 
 typealias PathMatchTypeMappingReplacement<T> = Pair<T, PathMatchTypeMapping.Replacement>
@@ -71,8 +72,11 @@ class PathMatchTypeMapping(
         suggestedTypeName: String,
         typesBuilder: TypePresetBuilder
     ): Type<*>? {
+        // Types that share the same path are named after their ids, so the path cannot be taken from the name
+        val fullPathName = originalDefinition.pathBasedName() ?: suggestedTypeName
+
         return replacements.tryFindNonNull { (matcher, replacement) ->
-            if (matcher.match(suggestedTypeName)) {
+            if (matcher.match(fullPathName)) {
                 replacement.create(suggestedTypeName, typesBuilder)
             } else {
                 null
