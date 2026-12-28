@@ -4,6 +4,8 @@ import io.novasama.substrate_sdk_android.runtime.definitions.registry.TypePreset
 import io.novasama.substrate_sdk_android.runtime.definitions.registry.alias
 import io.novasama.substrate_sdk_android.runtime.definitions.types.Type
 import io.novasama.substrate_sdk_android.runtime.definitions.types.instances.ExtrinsicTypes
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.EXTRINSIC_ADDRESS_PARAM
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.EXTRINSIC_SIGNATURE_PARAM
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.PortableType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.paramType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.type
@@ -22,14 +24,14 @@ class AddExtrinsicTypesSiTypeMapping : SiTypeMapping {
             addTypeFromTypeParams(
                 originalDefinition = originalDefinition,
                 typesBuilder = typesBuilder,
-                typeParamName = "Address",
+                typeParamName = EXTRINSIC_ADDRESS_PARAM,
                 newTypeName = ExtrinsicTypes.ADDRESS
             )
 
             addTypeFromTypeParams(
                 originalDefinition = originalDefinition,
                 typesBuilder = typesBuilder,
-                typeParamName = "Signature",
+                typeParamName = EXTRINSIC_SIGNATURE_PARAM,
                 newTypeName = ExtrinsicTypes.SIGNATURE
             )
         }

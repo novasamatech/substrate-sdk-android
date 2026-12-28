@@ -1,7 +1,7 @@
 buildscript {
     ext {
         // App version
-        versionName = '2.12.1'
+        versionName = '2.13.0'
         versionCode = 1
 
         // SDK and tools
@@ -111,7 +111,11 @@ tasks.register('clean', Delete) {
 }
 
 dependencies {
-    ktlint "com.pinterest:ktlint:0.40.0"
+    ktlint("com.pinterest:ktlint:0.45.2") {
+        attributes {
+            attribute(Bundling.BUNDLING_ATTRIBUTE, objects.named(Bundling, Bundling.EXTERNAL))
+        }
+    }
 }
 
 tasks.register('ktlint', JavaExec) {
@@ -125,6 +129,7 @@ tasks.register('ktlintFormat', JavaExec) {
     description = "Fix Kotlin code style deviations."
     classpath = configurations.ktlint
     main = "com.pinterest.ktlint.Main"
+    jvmArgs "--add-opens=java.base/java.lang=ALL-UNNAMED"
     args "-F", "$project.rootDir/**/src/main/**/*.kt"
 }
 

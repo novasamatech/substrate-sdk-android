@@ -18,6 +18,10 @@ object LookupSchema : Schema<LookupSchema>() {
     val types by vector(PortableType)
 }
 
+internal fun EncodableStruct<LookupSchema>.findType(id: BigInteger): EncodableStruct<PortableType>? {
+    return get(LookupSchema.types).find { it.id == id }
+}
+
 object PortableType : Schema<PortableType>() {
     val id by compactInt()
     val type by schema(RegistryType)
@@ -28,6 +32,10 @@ val EncodableStruct<PortableType>.id
 
 val EncodableStruct<PortableType>.type
     get() = get(PortableType.type)
+
+// Type parameters of `UncheckedExtrinsic`
+internal const val EXTRINSIC_ADDRESS_PARAM = "Address"
+internal const val EXTRINSIC_SIGNATURE_PARAM = "Signature"
 
 object RegistryType : Schema<RegistryType>() {
     val path by vector(io.novasama.substrate_sdk_android.scale.dataType.string)
@@ -58,15 +66,23 @@ fun EncodableStruct<RegistryType>.paramType(name: String): BigInteger? {
     return params.find { it[TypeParameter.name] == name }?.get(TypeParameter.type)
 }
 
-@Suppress("UNCHECKED_CAST")
 fun EncodableStruct<RegistryType>.asCompositeOrNull(): EncodableStruct<TypeDefComposite>? {
-    val typeDef = def
+    return defOrNull(TypeDefComposite)
+}
 
-    if (typeDef is EncodableStruct<*> && typeDef.schema is TypeDefComposite) {
-        return typeDef as EncodableStruct<TypeDefComposite>
-    }
+internal fun EncodableStruct<RegistryType>.asVariantOrNull(): EncodableStruct<TypeDefVariant>? {
+    return defOrNull(TypeDefVariant)
+}
 
-    return null
+internal fun EncodableStruct<RegistryType>.asSequenceOrNull(): EncodableStruct<TypeDefSequence>? {
+    return defOrNull(TypeDefSequence)
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun <S : Schema<S>> EncodableStruct<RegistryType>.defOrNull(schema: S): EncodableStruct<S>? {
+    val typeDef = def as? EncodableStruct<*> ?: return null
+
+    return if (typeDef.schema === schema) typeDef as EncodableStruct<S> else null
 }
 
 enum class TypeDefEnum(val localName: String) {

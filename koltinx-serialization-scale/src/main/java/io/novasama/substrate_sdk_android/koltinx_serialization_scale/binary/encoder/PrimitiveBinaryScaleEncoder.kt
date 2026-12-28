@@ -102,7 +102,6 @@ internal class PrimitiveBinaryScaleEncoder(
         writer.writeByte(indexToWrite.toByte())
     }
 
-
     override fun encodeInline(descriptor: SerialDescriptor): Encoder {
         return this
     }
@@ -111,8 +110,8 @@ internal class PrimitiveBinaryScaleEncoder(
         return when (val kind = descriptor.kind) {
             StructureKind.CLASS,
             StructureKind.OBJECT,
-                // For LIST, length is written in encodeSerializableValue - where we can access the list itself
-                // to know its size
+            // For LIST, length is written in encodeSerializableValue - where we can access the list itself
+            // to know its size
             StructureKind.LIST -> CompositeBinaryEncoder(serializersModule, writer)
 
             else -> error("Unsupported descriptor kind: $kind")

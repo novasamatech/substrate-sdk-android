@@ -4,7 +4,6 @@ package io.novasama.substrate_sdk_android.scale.dataType
 
 import io.emeraldpay.polkaj.scale.ScaleCodecReader
 import io.emeraldpay.polkaj.scale.ScaleCodecWriter
-import io.emeraldpay.polkaj.scale.writer.BoolWriter
 import io.novasama.substrate_sdk_android.scale.EncodableStruct
 import io.novasama.substrate_sdk_android.scale.Schema
 
@@ -47,7 +46,7 @@ class optional<T>(private val dataType: DataType<T>) : DataType<T?>() {
 
     override fun write(writer: ScaleCodecWriter, value: T?) {
         if (dataType is boolean) {
-            when(value) {
+            when (value) {
                 null -> writer.writeByte(0)
                 true -> writer.writeByte(1)
                 false -> writer.writeByte(2)

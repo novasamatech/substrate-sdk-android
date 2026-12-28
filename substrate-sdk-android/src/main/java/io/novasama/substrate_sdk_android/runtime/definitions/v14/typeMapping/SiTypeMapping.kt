@@ -14,6 +14,8 @@ import io.novasama.substrate_sdk_android.runtime.definitions.types.primitives.Fi
 import io.novasama.substrate_sdk_android.runtime.definitions.types.primitives.u8
 import io.novasama.substrate_sdk_android.runtime.definitions.types.skipAliases
 import io.novasama.substrate_sdk_android.runtime.definitions.v14.typeMapping.PathMatchTypeMapping.Replacement.AliasTo
+import io.novasama.substrate_sdk_android.runtime.metadata.RuntimeMetadataReader
+import io.novasama.substrate_sdk_android.runtime.metadata.runtimeTypeIds
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.PortableType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.RegistryType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefArray
@@ -189,39 +191,78 @@ class ReplaceTypesSiTypeMapping(
     }
 }
 
-fun SiTypeMapping.Companion.default(): OneOfSiTypeMapping {
+/**
+ * Default mapping for the runtime described by [metadata], should be preferred for metadata v14 and newer.
+ *
+ * Call, event, address and signature are found by the references from [metadata], so this mapping
+ * supports runtimes with any paths of these types and should only be used to parse types of the same [metadata].
+ *
+ * If v14 extrinsic does not refer to address and signature, they are searched in the type with the path of
+ * `UncheckedExtrinsic`. If there is no such type, they are not registered, which is not an error here
+ *
+ * @throws IllegalStateException if [metadata] is pre v14 or does not declare the runtime call or event
+ */
+fun SiTypeMapping.Companion.default(metadata: RuntimeMetadataReader): OneOfSiTypeMapping {
+    val typeIds = metadata.runtimeTypeIds()
+    // v14 extrinsic may be a custom type without address and signature parameters, e.g. in Acala.
+    // They are taken from `UncheckedExtrinsic` then, which is found by its path
+    val extrinsicTypesFallback = if (typeIds.extrinsic == null) AddExtrinsicTypesSiTypeMapping() else null
+
     return OneOfSiTypeMapping(
-        listOf(
-            AddExtrinsicTypesSiTypeMapping(),
-            AddRuntimeDispatchInfoSiTypeMapping(),
-            SiByteArrayMapping,
-            SiOptionTypeMapping,
-            SiSetTypeMapping,
-            SiCompositeNoneToAliasTypeMapping,
-            knownReplacements(),
-        )
+        listOfNotNull(
+            RuntimeTypesSiTypeMapping(metadata.lookup, typeIds),
+            extrinsicTypesFallback,
+        ) + commonMappings() + PathMatchTypeMapping(*libraryReplacements())
     )
 }
 
-private fun knownReplacements(): PathMatchTypeMapping {
+/**
+ * Default mapping that does not need the whole metadata. It finds call and event of the runtime by their usual paths,
+ * and leaves them as plain enums if the paths are different
+ */
+fun SiTypeMapping.Companion.default(): OneOfSiTypeMapping {
+    return OneOfSiTypeMapping(
+        listOf(AddExtrinsicTypesSiTypeMapping()) +
+            commonMappings() +
+            PathMatchTypeMapping(*runtimeReplacements(), *libraryReplacements())
+    )
+}
+
+private fun commonMappings(): List<SiTypeMapping> = listOf(
+    AddRuntimeDispatchInfoSiTypeMapping(),
+    SiByteArrayMapping,
+    SiOptionTypeMapping,
+    SiSetTypeMapping,
+    SiCompositeNoneToAliasTypeMapping,
+)
+
+/**
+ * Types defined by each runtime, their paths depend on the runtime
+ */
+private fun runtimeReplacements(): Array<PathMatchTypeMappingReplacement<String>> {
     val callAlias = AliasTo("GenericCall")
     val eventAlias = AliasTo("GenericEvent")
 
-    return PathMatchTypeMapping(
-        // We can use broad wild-card since there should only be one `RuntimeCall` type in runtime
+    return arrayOf(
+        // We can use broad wild-card since only the runtime-wide call enum has such a path
         "*.RuntimeCall" to callAlias,
         // We cannot use `*.Call` wild-card since per-pallet call enums
         // have paths like `pallet_identity.pallet.Call`
-        // Chains that have paths not complying with this wild-card should be handled via types file
+        // Chains that have paths not complying with this wild-card should use mapping created from metadata
         "*runtime.Call" to callAlias,
         "*.RuntimeEvent" to eventAlias,
         // Same wild card situation as per `runtime.Call`
         "*runtime.Event" to eventAlias,
-
-        "pallet_identity.types.Data" to AliasTo("Data"),
-        "sp_runtime.generic.era.Era" to AliasTo("Era"),
     )
 }
+
+/**
+ * Types defined by Substrate crates, their paths are the same in all runtimes
+ */
+private fun libraryReplacements(): Array<PathMatchTypeMappingReplacement<String>> = arrayOf(
+    "pallet_identity.types.Data" to AliasTo("Data"),
+    "sp_runtime.generic.era.Era" to AliasTo("Era"),
+)
 
 operator fun OneOfSiTypeMapping.plus(other: SiTypeMapping): OneOfSiTypeMapping {
     return OneOfSiTypeMapping(listOf(other) + inner)
