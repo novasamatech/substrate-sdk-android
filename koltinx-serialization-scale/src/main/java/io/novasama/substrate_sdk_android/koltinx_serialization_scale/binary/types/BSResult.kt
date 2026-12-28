@@ -25,8 +25,8 @@ sealed class BSResult<out T, out E> {
 }
 
 @Suppress("UNCHECKED_CAST")
-fun <T, E> BSResult<T, E>.toKotlinResult(): Result<T>  {
-    return when(this) {
+fun <T, E> BSResult<T, E>.toKotlinResult(): Result<T> {
+    return when (this) {
         is BSResult.Err<*> -> Result.failure(ScaleResultException(error))
         is BSResult.Ok<*> -> Result.success(value as T)
     }

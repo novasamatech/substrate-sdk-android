@@ -4,7 +4,6 @@ import io.emeraldpay.polkaj.scale.ScaleCodecWriter
 import io.novasama.substrate_sdk_android.runtime.RuntimeSnapshot
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.Extrinsic
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericCall
-import io.novasama.substrate_sdk_android.runtime.metadata.ExtrinsicMetadata.Companion.DEFAULT_TRANSACTION_EXTENSION_VERSION
 import io.novasama.substrate_sdk_android.runtime.definitions.types.instances.AddressInstanceConstructor
 import io.novasama.substrate_sdk_android.runtime.extrinsic.ExtrinsicVersion
 import io.novasama.substrate_sdk_android.runtime.extrinsic.v5.GeneralTransactionParams
@@ -13,6 +12,7 @@ import io.novasama.substrate_sdk_android.runtime.extrinsic.v5.transactionExtensi
 import io.novasama.substrate_sdk_android.runtime.extrinsic.v5.transactionExtension.TransactionExtension
 import io.novasama.substrate_sdk_android.runtime.extrinsic.v5.transactionExtension.explicitsMap
 import io.novasama.substrate_sdk_android.runtime.extrinsic.v5.transactionExtension.extensions.verifySignature.VerifySignature
+import io.novasama.substrate_sdk_android.runtime.metadata.ExtrinsicMetadata.Companion.DEFAULT_TRANSACTION_EXTENSION_VERSION
 import io.novasama.substrate_sdk_android.runtime.metadata.TransactionExtensionMetadata
 
 // Version of the transaction extension pipeline used for the base implication. Legacy V4-signed
