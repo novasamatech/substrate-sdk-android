@@ -59,7 +59,7 @@ class PrimitiveBinaryScaleDecoder(
         }
     }
 
-    private fun createListDecoder() : CompositeDecoder {
+    private fun createListDecoder(): CompositeDecoder {
         val fixedSize = elementContext?.findElementAnnotation<FixedLength>()?.length
 
         return if (fixedSize != null) {
@@ -202,5 +202,4 @@ class PrimitiveBinaryScaleDecoder(
             }
         }
     }
-
 }
