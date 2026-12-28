@@ -9,7 +9,7 @@ import io.novasama.substrate_sdk_android.runtime.metadata.v14.StorageEntryMetada
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.StorageMetadataV14
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefSequence
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.asCompositeOrNull
-import io.novasama.substrate_sdk_android.runtime.metadata.v14.def
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.asSequenceOrNull
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.fieldType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.id
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.paramType
@@ -31,8 +31,12 @@ import java.math.BigInteger
 internal class RuntimeTypeIds(
     val call: BigInteger?,
     val event: BigInteger?,
-    val address: BigInteger?,
-    val signature: BigInteger?
+    val extrinsic: ExtrinsicTypeIds?
+)
+
+internal class ExtrinsicTypeIds(
+    val address: BigInteger,
+    val signature: BigInteger
 )
 
 internal fun RuntimeMetadataReader.runtimeTypeIds(): RuntimeTypeIds {
@@ -45,8 +49,7 @@ internal fun RuntimeMetadataReader.runtimeTypeIds(): RuntimeTypeIds {
             RuntimeTypeIds(
                 call = extrinsicType?.paramType("Call"),
                 event = systemEventTypeId(),
-                address = extrinsicType?.paramType("Address"),
-                signature = extrinsicType?.paramType("Signature")
+                extrinsic = extrinsicType?.extrinsicTypeIds()
             )
         }
 
@@ -56,8 +59,10 @@ internal fun RuntimeMetadataReader.runtimeTypeIds(): RuntimeTypeIds {
             RuntimeTypeIds(
                 call = extrinsic[ExtrinsicMetadataV15.callType],
                 event = systemEventTypeId(),
-                address = extrinsic[ExtrinsicMetadataV15.addressType],
-                signature = extrinsic[ExtrinsicMetadataV15.signatureType]
+                extrinsic = ExtrinsicTypeIds(
+                    address = extrinsic[ExtrinsicMetadataV15.addressType],
+                    signature = extrinsic[ExtrinsicMetadataV15.signatureType]
+                )
             )
         }
 
@@ -67,8 +72,10 @@ internal fun RuntimeMetadataReader.runtimeTypeIds(): RuntimeTypeIds {
             RuntimeTypeIds(
                 call = extrinsic[ExtrinsicMetadataV16.callType],
                 event = metadataV16[RuntimeMetadataSchemaV16.outerEnums][OuterEnumsV16.eventEnumType],
-                address = extrinsic[ExtrinsicMetadataV16.addressType],
-                signature = extrinsic[ExtrinsicMetadataV16.signatureType]
+                extrinsic = ExtrinsicTypeIds(
+                    address = extrinsic[ExtrinsicMetadataV16.addressType],
+                    signature = extrinsic[ExtrinsicMetadataV16.signatureType]
+                )
             )
         }
 
@@ -80,6 +87,13 @@ internal fun EncodableStruct<LookupSchema>.findType(id: BigInteger): EncodableSt
     return get(LookupSchema.types).find { it.id == id }
 }
 
+private fun EncodableStruct<RegistryType>.extrinsicTypeIds(): ExtrinsicTypeIds? {
+    return ExtrinsicTypeIds(
+        address = paramType("Address") ?: return null,
+        signature = paramType("Signature") ?: return null
+    )
+}
+
 /**
  * `System.Events` is `Vec<EventRecord>`, where `EventRecord` holds the event in its `event` field
  */
@@ -88,13 +102,7 @@ private fun RuntimeMetadataReader.systemEventTypeId(): BigInteger? {
     val storage = systemPallet?.let { it[it.schema.storage] }
     val eventsEntry = storage?.get(StorageMetadataV14.entries)?.find { it[StorageEntryMetadataV14.name] == "Events" }
     val eventsType = (eventsEntry?.get(StorageEntryMetadataV14.type) as? BigInteger)?.let(lookup::findType)
-    val eventRecordType = eventsType?.type?.sequenceItemType()?.let(lookup::findType)
+    val eventRecordType = eventsType?.type?.asSequenceOrNull()?.get(TypeDefSequence.type)?.let(lookup::findType)
 
     return eventRecordType?.type?.asCompositeOrNull()?.fieldType("event")
-}
-
-private fun EncodableStruct<RegistryType>.sequenceItemType(): BigInteger? {
-    val sequence = def as? EncodableStruct<*> ?: return null
-
-    return if (sequence.schema is TypeDefSequence) sequence[TypeDefSequence.type] else null
 }

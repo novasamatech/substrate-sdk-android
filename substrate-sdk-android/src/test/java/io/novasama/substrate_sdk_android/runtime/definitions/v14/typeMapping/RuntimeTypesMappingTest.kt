@@ -1,10 +1,13 @@
 package io.novasama.substrate_sdk_android.runtime.definitions.v14.typeMapping
 
+import io.novasama.substrate_sdk_android.common.assertThrows
 import io.novasama.substrate_sdk_android.getFileContentFromResources
 import io.novasama.substrate_sdk_android.runtime.definitions.registry.TypePreset
 import io.novasama.substrate_sdk_android.runtime.definitions.registry.v14Preset
+import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericAccountId
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericCall
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericEvent
+import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.H256
 import io.novasama.substrate_sdk_android.runtime.definitions.types.instances.ExtrinsicTypes
 import io.novasama.substrate_sdk_android.runtime.definitions.types.skipAliases
 import io.novasama.substrate_sdk_android.runtime.definitions.v14.TypesParserV14
@@ -23,13 +26,18 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.math.BigInteger
 
 private const val EXTRINSIC = "UncheckedExtrinsic"
+
+private fun assertDefaultMappingFails(reader: RuntimeMetadataReader, errorPart: String) {
+    val error = assertThrows<IllegalStateException> { SiTypeMapping.default(reader) }
+
+    assertTrue(error.message, error.message!!.contains(errorPart))
+}
 
 /**
  * The same runtime types should be found in every metadata version regardless of their paths
@@ -104,10 +112,22 @@ class RuntimeTypesMappingTest(metadataFile: String) {
     }
 
     @Test
+    fun `should find address and signature when custom mapping replaces them`() {
+        val customMapping = ReplaceTypesSiTypeMapping(
+            "sp_runtime.multiaddress.MultiAddress" to GenericAccountId,
+            "sp_runtime.MultiSignature" to H256
+        )
+        val types = parse(SiTypeMapping.default(reader) + customMapping)
+
+        assertEquals(GenericAccountId, types.resolve(ExtrinsicTypes.ADDRESS))
+        assertEquals(H256, types.resolve(ExtrinsicTypes.SIGNATURE))
+    }
+
+    @Test
     fun `should fail when call type is not an enum`() {
         calls.forEach { it.type[RegistryType.def] = extrinsic.type[RegistryType.def] }
 
-        assertDefaultMappingFails("RuntimeCall")
+        assertDefaultMappingFails(reader, "RuntimeCall")
     }
 
     private fun parse(typeMapping: SiTypeMapping = SiTypeMapping.default(reader)): TypePreset {
@@ -121,17 +141,6 @@ class RuntimeTypesMappingTest(metadataFile: String) {
         actual.forEach { assertEquals(expected, types.resolve(it.id.toString())) }
     }
 
-    private fun assertDefaultMappingFails(typeName: String) {
-        try {
-            SiTypeMapping.default(reader)
-        } catch (e: IllegalStateException) {
-            assertTrue(e.message, e.message!!.contains(typeName))
-            return
-        }
-
-        fail("Mapping should not be created without $typeName")
-    }
-
     private fun typesNamed(name: String) = reader.lookup[LookupSchema.types].filter { it.type.path.lastOrNull() == name }
 
     private fun EncodableStruct<PortableType>.rename(path: String) {
@@ -139,6 +148,16 @@ class RuntimeTypesMappingTest(metadataFile: String) {
     }
 
     private fun TypePreset.resolve(name: String) = get(name)?.skipAliases()?.value
+}
+
+class RuntimeTypesMappingPreV14Test {
+
+    @Test
+    fun `should fail for metadata before v14`() {
+        val reader = RuntimeMetadataReader.read(getFileContentFromResources("westend_metadata"))
+
+        assertDefaultMappingFails(reader, "pre v14")
+    }
 }
 
 /**
@@ -149,13 +168,18 @@ class RuntimeTypesMappingV14Test {
     private val reader = RuntimeMetadataReader.read(getFileContentFromResources("coretime_polkadot_2008000_metadata_v14"))
 
     @Test
-    fun `should fail when extrinsic has no call parameter`() = assertFailsWithout("Call", from = EXTRINSIC, missing = "RuntimeCall")
+    fun `should fail when extrinsic has no call parameter`() {
+        val extrinsic = type(EXTRINSIC)
+        extrinsic[RegistryType.params] = extrinsic.params.filter { it[TypeParameter.name] != "Call" }
+
+        assertDefaultMappingFails(reader, "RuntimeCall")
+    }
 
     @Test
     fun `should fail when event record has no event`() {
         type("EventRecord")[RegistryType.def] = type("AccountId32")[RegistryType.def]
 
-        assertDefaultMappingFails("RuntimeEvent")
+        assertDefaultMappingFails(reader, "RuntimeEvent")
     }
 
     @Test
@@ -170,24 +194,6 @@ class RuntimeTypesMappingV14Test {
 
         assertNotNull(types[ExtrinsicTypes.ADDRESS])
         assertNotNull(types[ExtrinsicTypes.SIGNATURE])
-    }
-
-    private fun assertFailsWithout(param: String, from: String, missing: String) {
-        val type = type(from)
-        type[RegistryType.params] = type.params.filter { it[TypeParameter.name] != param }
-
-        assertDefaultMappingFails(missing)
-    }
-
-    private fun assertDefaultMappingFails(typeName: String) {
-        try {
-            SiTypeMapping.default(reader)
-        } catch (e: IllegalStateException) {
-            assertTrue(e.message, e.message!!.contains(typeName))
-            return
-        }
-
-        fail("Mapping should not be created without $typeName")
     }
 
     private fun setExtrinsicType(reader: RuntimeMetadataReader, id: BigInteger) {

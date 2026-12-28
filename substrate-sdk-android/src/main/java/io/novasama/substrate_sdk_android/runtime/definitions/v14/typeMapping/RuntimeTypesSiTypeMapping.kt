@@ -4,6 +4,7 @@ import io.novasama.substrate_sdk_android.runtime.definitions.registry.TypePreset
 import io.novasama.substrate_sdk_android.runtime.definitions.registry.alias
 import io.novasama.substrate_sdk_android.runtime.definitions.registry.getOrCreate
 import io.novasama.substrate_sdk_android.runtime.definitions.types.Type
+import io.novasama.substrate_sdk_android.runtime.definitions.types.composite.Alias
 import io.novasama.substrate_sdk_android.runtime.definitions.types.composite.aliasedAs
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericCall
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericEvent
@@ -13,7 +14,7 @@ import io.novasama.substrate_sdk_android.runtime.metadata.findType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.LookupSchema
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.PortableType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefVariant
-import io.novasama.substrate_sdk_android.runtime.metadata.v14.def
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.asVariantOrNull
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.id
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.type
 import io.novasama.substrate_sdk_android.scale.EncodableStruct
@@ -30,50 +31,51 @@ import java.math.BigInteger
  */
 internal class RuntimeTypesSiTypeMapping(
     lookup: EncodableStruct<LookupSchema>,
-    private val typeIds: RuntimeTypeIds
+    typeIds: RuntimeTypeIds
 ) : SiTypeMapping {
 
     private val callIds = lookup.findEnumWithCopies(typeIds.call, "RuntimeCall")
     private val eventIds = lookup.findEnumWithCopies(typeIds.event, "RuntimeEvent")
+
+    private val extrinsicTypes = typeIds.extrinsic
+        ?.let { mapOf(ExtrinsicTypes.ADDRESS to it.address.toString(), ExtrinsicTypes.SIGNATURE to it.signature.toString()) }
+        .orEmpty()
 
     override fun map(
         originalDefinition: EncodableStruct<PortableType>,
         suggestedTypeName: String,
         typesBuilder: TypePresetBuilder
     ): Type<*>? {
-        val id = originalDefinition.id
+        // Not bound to the address and signature types, since other mappings may replace them before this one is called
+        extrinsicTypes.forEach { (name, typeId) -> typesBuilder.aliasOnce(name, typeId) }
 
-        if (id == typeIds.address) typesBuilder.alias(ExtrinsicTypes.ADDRESS, id.toString())
-        if (id == typeIds.signature) typesBuilder.alias(ExtrinsicTypes.SIGNATURE, id.toString())
-
-        return when (id) {
+        return when (originalDefinition.id) {
             in callIds -> typesBuilder.getOrCreate(GenericCall.name).aliasedAs(suggestedTypeName)
             in eventIds -> typesBuilder.getOrCreate(GenericEvent.name).aliasedAs(suggestedTypeName)
             else -> null
         }
     }
 
+    private fun TypePresetBuilder.aliasOnce(alias: String, original: String) {
+        val currentAlias = get(alias)?.value as? Alias
+
+        if (currentAlias?.aliasedReference !== getOrCreate(original)) alias(alias, original)
+    }
+
     private fun EncodableStruct<LookupSchema>.findEnumWithCopies(id: BigInteger?, typeName: String): Set<BigInteger> {
         val declaredType = id?.let(::findType) ?: error("Metadata does not declare $typeName type")
-        val declaredEnum = declaredType.enumOrNull() ?: error("$typeName type $id is not an enum")
+        val declaredEnum = declaredType.type.asVariantOrNull() ?: error("$typeName type $id is not an enum")
 
         val variantsCount = declaredEnum[TypeDefVariant.variants].size
         val declaredBytes = declaredEnum.toByteArray()
 
         return get(LookupSchema.types)
             .filter { type ->
-                val enum = type.enumOrNull()
+                val enum = type.type.asVariantOrNull()
 
                 // comparing sizes first to not encode every enum of the runtime
                 enum != null && enum[TypeDefVariant.variants].size == variantsCount && enum.toByteArray().contentEquals(declaredBytes)
             }
             .mapTo(mutableSetOf()) { it.id }
-    }
-
-    @Suppress("UNCHECKED_CAST")
-    private fun EncodableStruct<PortableType>.enumOrNull(): EncodableStruct<TypeDefVariant>? {
-        val definition = type.def as? EncodableStruct<*> ?: return null
-
-        return if (definition.schema is TypeDefVariant) definition as EncodableStruct<TypeDefVariant> else null
     }
 }

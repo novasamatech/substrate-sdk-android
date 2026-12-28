@@ -195,18 +195,23 @@ class ReplaceTypesSiTypeMapping(
  * Default mapping for the runtime described by [metadata], should be preferred for metadata v14 and newer.
  *
  * Call, event, address and signature are found by the references from [metadata], so this mapping
- * supports runtimes with any paths of these types and should only be used to parse types of the same [metadata]
+ * supports runtimes with any paths of these types and should only be used to parse types of the same [metadata].
+ *
+ * If v14 extrinsic does not refer to address and signature, they are searched in the type with the path of
+ * `UncheckedExtrinsic`. If there is no such type, they are not registered, which is not an error here
  *
  * @throws IllegalStateException if [metadata] is pre v14 or does not declare the runtime call or event
  */
 fun SiTypeMapping.Companion.default(metadata: RuntimeMetadataReader): OneOfSiTypeMapping {
     val typeIds = metadata.runtimeTypeIds()
-    val hasExtrinsicTypes = typeIds.address != null && typeIds.signature != null
+    // v14 extrinsic may be a custom type without address and signature parameters, e.g. in Acala.
+    // They are taken from `UncheckedExtrinsic` then, which is found by its path
+    val extrinsicTypesFallback = if (typeIds.extrinsic == null) AddExtrinsicTypesSiTypeMapping() else null
 
     return OneOfSiTypeMapping(
         listOfNotNull(
             RuntimeTypesSiTypeMapping(metadata.lookup, typeIds),
-            AddExtrinsicTypesSiTypeMapping().takeUnless { hasExtrinsicTypes },
+            extrinsicTypesFallback,
         ) + commonMappings() + PathMatchTypeMapping(*libraryReplacements())
     )
 }

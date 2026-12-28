@@ -58,15 +58,23 @@ fun EncodableStruct<RegistryType>.paramType(name: String): BigInteger? {
     return params.find { it[TypeParameter.name] == name }?.get(TypeParameter.type)
 }
 
-@Suppress("UNCHECKED_CAST")
 fun EncodableStruct<RegistryType>.asCompositeOrNull(): EncodableStruct<TypeDefComposite>? {
-    val typeDef = def
+    return defOrNull(TypeDefComposite)
+}
 
-    if (typeDef is EncodableStruct<*> && typeDef.schema is TypeDefComposite) {
-        return typeDef as EncodableStruct<TypeDefComposite>
-    }
+internal fun EncodableStruct<RegistryType>.asVariantOrNull(): EncodableStruct<TypeDefVariant>? {
+    return defOrNull(TypeDefVariant)
+}
 
-    return null
+internal fun EncodableStruct<RegistryType>.asSequenceOrNull(): EncodableStruct<TypeDefSequence>? {
+    return defOrNull(TypeDefSequence)
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun <S : Schema<S>> EncodableStruct<RegistryType>.defOrNull(schema: S): EncodableStruct<S>? {
+    val typeDef = def as? EncodableStruct<*> ?: return null
+
+    return if (typeDef.schema === schema) typeDef as EncodableStruct<S> else null
 }
 
 enum class TypeDefEnum(val localName: String) {
