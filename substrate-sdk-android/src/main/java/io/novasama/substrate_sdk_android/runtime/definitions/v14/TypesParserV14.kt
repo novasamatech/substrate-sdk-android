@@ -32,8 +32,9 @@ import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefEnum
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefSequence
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefVariant
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefVariantItem
-import io.novasama.substrate_sdk_android.runtime.metadata.v14.pathBasedName
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.type
 import io.novasama.substrate_sdk_android.scale.EncodableStruct
+import io.novasama.substrate_sdk_android.scale.toByteArray
 
 @OptIn(ExperimentalUnsignedTypes::class)
 object TypesParserV14 {
@@ -62,11 +63,25 @@ object TypesParserV14 {
         return params.typesBuilder
     }
 
+    /**
+     * Paths that describe exactly one type.
+     *
+     * Metadata may contain several identical copies of the same type, e.g. runtimes describe `RuntimeCall`
+     * once more when it is used as `Box<CachedCall<RuntimeCall>>`. Such copies are still the same type,
+     * in contrast to different instances of a generic type, which only share the path
+     */
     private fun findUniquePathNames(types: List<EncodableStruct<PortableType>>): Set<String> {
         return types
-            .groupingBy { it.pathBasedName() }
-            .eachCount()
-            .mapNotNullTo(mutableSetOf()) { (name, count) -> name.takeIf { count == 1 } }
+            .groupBy { it.pathBasedName() }
+            .mapNotNullTo(mutableSetOf()) { (name, sameNameTypes) -> name.takeIf { sameNameTypes.areIdentical() } }
+    }
+
+    private fun List<EncodableStruct<PortableType>>.areIdentical(): Boolean {
+        if (size == 1) return true
+
+        val firstType = first().type.toByteArray()
+
+        return drop(1).all { it.type.toByteArray().contentEquals(firstType) }
     }
 
     private fun parseParams(params: Params) {
@@ -264,6 +279,12 @@ object TypesParserV14 {
         class Unnamed(val value: List<TypeReference>) : FieldsTypeMapping() {
             override val size: Int = value.size
         }
+    }
+
+    private fun EncodableStruct<PortableType>.pathBasedName(): String? {
+        val pathSegments = this[PortableType.type][RegistryType.path]
+
+        return if (pathSegments.isEmpty()) null else pathSegments.joinToString(separator = ".")
     }
 
     private fun EncodableStruct<PortableType>.pathNameIfWhitelisted(

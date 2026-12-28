@@ -3,7 +3,10 @@ package io.novasama.substrate_sdk_android.runtime.definitions.types.generics
 import io.novasama.substrate_sdk_android.extensions.fromHex
 import io.novasama.substrate_sdk_android.runtime.definitions.types.fromHex
 import io.novasama.substrate_sdk_android.runtime.definitions.types.toHex
+import io.novasama.substrate_sdk_android.runtime.definitions.v14.typeMapping.SiTypeMapping
+import io.novasama.substrate_sdk_android.runtime.definitions.v14.typeMapping.default
 import io.novasama.substrate_sdk_android.runtime.metadata.MetadataTestCommon.buildPost14TestRuntime
+import io.novasama.substrate_sdk_android.runtime.metadata.RuntimeMetadataReader
 import io.novasama.substrate_sdk_android.runtime.metadata.call
 import io.novasama.substrate_sdk_android.runtime.metadata.module
 import org.junit.Assert.assertArrayEquals
@@ -18,18 +21,39 @@ import org.junit.runners.Parameterized
 @RunWith(Parameterized::class)
 class NestedCallsTest(
     metadataFile: String,
+    mappingName: String,
+    typeMapping: (RuntimeMetadataReader) -> SiTypeMapping,
     private val batchAllHex: String,
     private val proxyHex: String
 ) {
 
     companion object {
 
+        private val typeMappings = listOf<Pair<String, (RuntimeMetadataReader) -> SiTypeMapping>>(
+            "mapping by path" to { SiTypeMapping.default() },
+            "mapping by metadata" to { SiTypeMapping.default(it) }
+        )
+
         @JvmStatic
-        @Parameterized.Parameters(name = "{0}")
-        fun runtimes() = listOf(
+        @Parameterized.Parameters(name = "{0}, {1}")
+        fun parameters() = runtimes.flatMap { (metadataFile, batchAllHex, proxyHex) ->
+            typeMappings.map { (name, mapping) -> arrayOf(metadataFile, name, mapping, batchAllHex, proxyHex) }
+        }
+
+        private val runtimes = listOf(
             // `RuntimeCall` is described twice under the same path: directly and via `CachedCall<RuntimeCall>`
             arrayOf(
                 "coretime_polkadot_2008000_metadata_v14",
+                "0x280208000704010007080203",
+                "0x2a000011111111111111111111111111111111111111111111111111111111111111110000070401"
+            ),
+            arrayOf(
+                "asset_hub_polkadot_2008000_metadata_v15",
+                "0x280208000704010007080203",
+                "0x2a000011111111111111111111111111111111111111111111111111111111111111110000070401"
+            ),
+            arrayOf(
+                "asset_hub_polkadot_2008000_metadata_v16",
                 "0x280208000704010007080203",
                 "0x2a000011111111111111111111111111111111111111111111111111111111111111110000070401"
             ),
@@ -48,7 +72,7 @@ class NestedCallsTest(
         )
     }
 
-    private val runtime = buildPost14TestRuntime(metadataFile)
+    private val runtime = buildPost14TestRuntime(metadataFile, typeMapping)
 
     @Test
     fun `should encode nested calls`() {

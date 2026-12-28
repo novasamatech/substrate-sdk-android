@@ -1,5 +1,17 @@
 # Changelog
 
+## v2.13.0
+
+### Changes
+
+#### Runtime types from metadata
+
+* Added `SiTypeMapping.default(metadata: RuntimeMetadataReader)`. It finds call, event, address and signature of the runtime by the references from metadata v14, v15 and v16 instead of their paths, and throws `IllegalStateException` when the call or the event is not declared. It should be preferred over `SiTypeMapping.default()`
+
+### Fixes
+
+* Types that metadata describes several times with the same path and content are named after their path again. Fixes nested calls (batch, proxy, multisig) on runtimes with `CachedCall`, e.g. Polkadot and Kusama 2008000
+
 ## v2.10.0
 
 ### Changes
