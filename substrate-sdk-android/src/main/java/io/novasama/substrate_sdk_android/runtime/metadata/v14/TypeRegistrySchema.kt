@@ -18,6 +18,10 @@ object LookupSchema : Schema<LookupSchema>() {
     val types by vector(PortableType)
 }
 
+internal fun EncodableStruct<LookupSchema>.findType(id: BigInteger): EncodableStruct<PortableType>? {
+    return get(LookupSchema.types).find { it.id == id }
+}
+
 object PortableType : Schema<PortableType>() {
     val id by compactInt()
     val type by schema(RegistryType)
@@ -28,6 +32,10 @@ val EncodableStruct<PortableType>.id
 
 val EncodableStruct<PortableType>.type
     get() = get(PortableType.type)
+
+// Type parameters of `UncheckedExtrinsic`
+internal const val EXTRINSIC_ADDRESS_PARAM = "Address"
+internal const val EXTRINSIC_SIGNATURE_PARAM = "Signature"
 
 object RegistryType : Schema<RegistryType>() {
     val path by vector(io.novasama.substrate_sdk_android.scale.dataType.string)

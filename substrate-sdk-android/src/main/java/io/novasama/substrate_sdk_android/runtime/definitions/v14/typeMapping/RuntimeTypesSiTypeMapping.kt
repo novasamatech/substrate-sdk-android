@@ -10,11 +10,11 @@ import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.Gene
 import io.novasama.substrate_sdk_android.runtime.definitions.types.generics.GenericEvent
 import io.novasama.substrate_sdk_android.runtime.definitions.types.instances.ExtrinsicTypes
 import io.novasama.substrate_sdk_android.runtime.metadata.RuntimeTypeIds
-import io.novasama.substrate_sdk_android.runtime.metadata.findType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.LookupSchema
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.PortableType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefVariant
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.asVariantOrNull
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.findType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.id
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.type
 import io.novasama.substrate_sdk_android.scale.EncodableStruct
@@ -46,8 +46,9 @@ internal class RuntimeTypesSiTypeMapping(
         suggestedTypeName: String,
         typesBuilder: TypePresetBuilder
     ): Type<*>? {
-        // Not bound to the address and signature types, since other mappings may replace them before this one is called
-        extrinsicTypes.forEach { (name, typeId) -> typesBuilder.aliasOnce(name, typeId) }
+        // Not bound to the address and signature types, since other mappings may replace them before this one is called.
+        // Aliases that point to other types are overwritten, since the ids declared in metadata take precedence
+        extrinsicTypes.forEach { (name, typeId) -> typesBuilder.ensureAlias(name, typeId) }
 
         return when (originalDefinition.id) {
             in callIds -> typesBuilder.getOrCreate(GenericCall.name).aliasedAs(suggestedTypeName)
@@ -56,15 +57,16 @@ internal class RuntimeTypesSiTypeMapping(
         }
     }
 
-    private fun TypePresetBuilder.aliasOnce(alias: String, original: String) {
+    private fun TypePresetBuilder.ensureAlias(alias: String, original: String) {
         val currentAlias = get(alias)?.value as? Alias
 
         if (currentAlias?.aliasedReference !== getOrCreate(original)) alias(alias, original)
     }
 
     private fun EncodableStruct<LookupSchema>.findEnumWithCopies(id: BigInteger?, typeName: String): Set<BigInteger> {
-        val declaredType = id?.let(::findType) ?: error("Metadata does not declare $typeName type")
-        val declaredEnum = declaredType.type.asVariantOrNull() ?: error("$typeName type $id is not an enum")
+        val typeId = id ?: error("Metadata does not declare $typeName type")
+        val declaredType = findType(typeId) ?: error("$typeName type $typeId is missing in metadata lookup")
+        val declaredEnum = declaredType.type.asVariantOrNull() ?: error("$typeName type $typeId is not an enum")
 
         val variantsCount = declaredEnum[TypeDefVariant.variants].size
         val declaredBytes = declaredEnum.toByteArray()

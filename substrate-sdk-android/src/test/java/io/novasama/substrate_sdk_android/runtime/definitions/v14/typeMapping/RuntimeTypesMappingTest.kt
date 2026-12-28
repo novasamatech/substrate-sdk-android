@@ -176,6 +176,14 @@ class RuntimeTypesMappingV14Test {
     }
 
     @Test
+    fun `should report id of declared call that is not described`() {
+        val callParameter = type(EXTRINSIC).params.first { it[TypeParameter.name] == "Call" }
+        callParameter[TypeParameter.type] = BigInteger.valueOf(99999)
+
+        assertDefaultMappingFails(reader, "99999")
+    }
+
+    @Test
     fun `should fail when event record has no event`() {
         type("EventRecord")[RegistryType.def] = type("AccountId32")[RegistryType.def]
 

@@ -1,8 +1,8 @@
 package io.novasama.substrate_sdk_android.runtime.metadata
 
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.EXTRINSIC_ADDRESS_PARAM
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.EXTRINSIC_SIGNATURE_PARAM
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.ExtrinsicMetadataV14
-import io.novasama.substrate_sdk_android.runtime.metadata.v14.LookupSchema
-import io.novasama.substrate_sdk_android.runtime.metadata.v14.PortableType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.RegistryType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.RuntimeMetadataSchemaV14
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.StorageEntryMetadataV14
@@ -11,7 +11,7 @@ import io.novasama.substrate_sdk_android.runtime.metadata.v14.TypeDefSequence
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.asCompositeOrNull
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.asSequenceOrNull
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.fieldType
-import io.novasama.substrate_sdk_android.runtime.metadata.v14.id
+import io.novasama.substrate_sdk_android.runtime.metadata.v14.findType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.paramType
 import io.novasama.substrate_sdk_android.runtime.metadata.v14.type
 import io.novasama.substrate_sdk_android.runtime.metadata.v15.ExtrinsicMetadataV15
@@ -83,14 +83,10 @@ internal fun RuntimeMetadataReader.runtimeTypeIds(): RuntimeTypeIds {
     }
 }
 
-internal fun EncodableStruct<LookupSchema>.findType(id: BigInteger): EncodableStruct<PortableType>? {
-    return get(LookupSchema.types).find { it.id == id }
-}
-
 private fun EncodableStruct<RegistryType>.extrinsicTypeIds(): ExtrinsicTypeIds? {
     return ExtrinsicTypeIds(
-        address = paramType("Address") ?: return null,
-        signature = paramType("Signature") ?: return null
+        address = paramType(EXTRINSIC_ADDRESS_PARAM) ?: return null,
+        signature = paramType(EXTRINSIC_SIGNATURE_PARAM) ?: return null
     )
 }
 
